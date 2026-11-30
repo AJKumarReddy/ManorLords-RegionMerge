@@ -398,3 +398,27 @@ if native_ok then
     local keyname = table.concat(parts, "+")
     log("loaded (" .. keyname .. " or console 'regionmerge' merges the selected settlement into its neighbour)")
 end
+
+-- Compatibility diagnostic: read-only overview of the loaded region links.
+if native_ok then
+    RegisterConsoleCommandHandler("regionmergestatus", function(_, _, out)
+        local function say(s)
+            log(s)
+            if out then pcall(out.Log, out, "RegionMerge: " .. s) end
+        end
+        if not refresh_world() then say("status: world not ready; retry in a few seconds"); return true end
+        local count = 0
+        each(get(W.engine, "regions"), function(r)
+            if get(r, "settlementType") ~= OUTPOST then return end
+            local parent = get(r, "outpostToRegion")
+            local root = root_of(r)
+            say("status: land=" .. str(get(r, "regionName")) ..
+                " owned=" .. tostring(same(get(r,"ownerPawn"),W.pawn)) ..
+                " parent=" .. (valid(parent) and str(get(parent,"regionName")) or "none") ..
+                " linked=" .. tostring(root ~= nil))
+            if root then count = count + 1 end
+        end)
+        say("status: " .. count .. " merged regions active")
+        return true
+    end)
+end

@@ -2,7 +2,7 @@
 
 ## Before you start
 
-- **Game version: Manor Lords 0.8.104 only.** On any other version the mod
+- **Game version: Manor Lords 0.8.117, Steam build 26185246.** On any other version the mod
   switches itself off and the game runs unchanged. The log then says
   `native helper NOT active`.
 - **Back up your saves:** copy the folder
@@ -15,7 +15,8 @@ Steam: right-click Manor Lords → *Manage* → *Browse local files*.
 
 ## Step 1 — install UE4SS (skip if you already have it)
 
-RegionMerge is a UE4SS mod. It was tested with **UE4SS
+The 0.8.117 compatibility update was tested with UE4SS `v3.0.1 Beta #0`
+(`f6d5f942`). The original loader installation steps below used **UE4SS
 `v3.0.1-1136-g35d1795d`** from the `experimental-latest` release.
 
 1. Download `UE4SS_v3.0.1-1136-g35d1795d.zip` (**not** the `zDEV-` file) from
@@ -62,7 +63,7 @@ Start the game and open
 `<game folder>\ManorLords\Binaries\Win64\ue4ss\UE4SS.log`. You should see:
 
 ```
-[RegionMerge] native helper active (OK 0.8.104)
+[RegionMerge] native helper active (OK Steam build 26185246)
 [RegionMerge] loaded (Ctrl+Alt+PageUp or console 'regionmerge' merges the selected settlement into its neighbour)
 ```
 
@@ -78,6 +79,7 @@ version). Your game is unchanged.
   and press **Ctrl+Alt+PageUp**, or type `regionmerge` in the console if you have one.
   It merges into the bordering settlement with the largest population.
 - Merged land keeps its own name on the map. Only the border line is hidden.
+- **Diagnostics:** `regionmergestatus` lists loaded outpost links without changing the game.
 - Settings: `RegionMerge\Scripts\config.lua` (restart the game after
   editing).
 
@@ -96,7 +98,7 @@ version). Your game is unchanged.
 | Problem | Fix |
 |---|---|
 | No `[RegionMerge]` lines in the log | Check the folder layout above, and that `enabled.txt` exists (or the `mods.txt` line). |
-| `native helper NOT active` | Your game is not 0.8.104, or the DLL is blocked (see *Unblock* above). |
+| `native helper NOT active` | Your game is not 0.8.117, or the DLL is blocked (see *Unblock* above). |
 | Ctrl+Alt+PageUp does nothing | Select a settlement that borders another of **your** settlements. The log explains why nothing happened. |
 | Crash on load | Make sure UE4SS is the tested version, then report the bug with the files below. |
 
