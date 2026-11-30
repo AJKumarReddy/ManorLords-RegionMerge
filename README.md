@@ -6,7 +6,7 @@ fold an existing settlement into a neighbouring one, and combine as many
 regions as you like into a single town.
 
 - **Version:** 1.0.7
-- **Game:** Manor Lords **0.8.104** (Steam, Windows)
+- **Game:** Manor Lords **0.8.117** (Steam build 26185246, Windows)
 - **Requires:** [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS)
 
 ## Features
@@ -29,7 +29,7 @@ regions as you like into a single town.
 - **Save-safe:** merges are stored in your save and survive reloading.
 - **Fair:** merged land doesn't get the free starter goods and wealth a new
   settlement would.
-- **Version-safe:** on any game version other than 0.8.104 the mod switches
+- **Version-safe:** on any game version other than 0.8.117 the mod switches
   itself off and the game runs unchanged.
 
 ## Installation (short)
@@ -43,7 +43,7 @@ regions as you like into a single town.
    ManorLords\Binaries\Win64\ue4ss\Mods\RegionMerge\
    ```
 3. Start the game. `ue4ss\UE4SS.log` should show
-   `[RegionMerge] native helper active (OK 0.8.104)`.
+   `[RegionMerge] native helper active (OK Steam build 26185246)`.
 
 Full step-by-step guide, checks, uninstalling and troubleshooting:
 **[INSTALL.md](INSTALL.md)**.
@@ -54,6 +54,7 @@ Full step-by-step guide, checks, uninstalling and troubleshooting:
 |---|---|
 | Merge new land | Claim a region that borders your town. It merges within a few seconds. |
 | Merge a settlement | Select one of your settlements that borders another, press **Ctrl+Alt+PageUp** (or console: `regionmerge`). |
+| Diagnose merged regions | Console: `regionmergestatus` (read-only). |
 | Settings | Edit `ue4ss\Mods\RegionMerge\Scripts\config.lua`, then restart the game. |
 
 | Setting | Default | Meaning |
@@ -78,7 +79,7 @@ Region membership lives in the game's native code, out of reach of Lua. The mod
 has two parts:
 
 - **`RegionMergeNative.dll`**, a small helper written in C. Before it changes
-  anything it checks the game's code against 0.8.104.
+  anything it checks the game's code against 0.8.117.
 - **`Scripts/main.lua`**, a UE4SS Lua script. It detects claims, runs merges and
   hides inner borders. Merged land is kept as a native *outpost* of its town, so
   the game saves the link itself.
@@ -100,7 +101,7 @@ only writes its own `.status` and `.log` files next to itself.
 
 ## Compatibility
 
-- Tested with UE4SS `v3.0.1-1136-g35d1795d`. Other UE4SS versions are untested.
+- The 0.8.117 update was tested with UE4SS `v3.0.1 Beta #0` (`f6d5f942`).
 - Mods that change regions, settlements or claiming may conflict.
 - Works alongside UE4SS mods that don't touch regions (console enablers,
   cheat managers and so on).
