@@ -22,7 +22,7 @@
 // Status goes to RegionMergeNative.status so Lua can see whether the helper is
 // active; notable events go to RegionMergeNative.log.
 //
-// Offsets are for Manor Lords 0.8.104 (ManorLords-Win64-Shipping.exe) and were
+// Offsets are for Manor Lords Steam build 26185246 (ManorLords-Win64-Shipping.exe) and were
 // derived in research/re (see research/README.md).
 #include <windows.h>
 #include <stdint.h>
@@ -32,34 +32,40 @@
 
 // ---------------------------------------------------------------- game layout
 // Routines the helper hooks or calls.
-#define RVA_SET_FAMILY_HOME_EXEC 0x4a758f0 // ARegion::execSetFamilyHome (Lua's way in)
-#define RVA_REGION_ADD_BUILDING  0x4bd4c70 // ARegion::addBuilding(ASMBuildingMaster*)
-#define RVA_REGION_REMOVE_BLD    0x4bdafb0 // ARegion::removeBuilding(ASMBuildingMaster*)
-#define RVA_REGION_STOCK_UPDATE  0x4bd3af0 // ARegion::updateStock(bld, mode, TArray<FGood>*, bool)
-#define RVA_FIND_REGION          0x4cb7540 // ASMBuildingMaster::findRegionAndOwner(ARegion*)
-#define RVA_REGION_CENTER        0x4bea720 // FVector* ARegion::getSettledRegionCenter(FVector*)
-#define RVA_REGION_BY_POS        0x4c4f230 // ARegion* ARTSMultiEngineCPP::getRegionByPos(const FVector*, bool)
-#define RVA_REGION_ADD_ROAD      0x4be1180 // bool ARegion::addRoadIfInside(ARoad*)
-#define RVA_POINT_INSIDE         0x4beee50 // bool ARegion::isPointInside(const FVector*)
-#define RVA_FIND_ROADPOINT       0x4adb7c0 // bool APawnCPP::findNearestRoadpoint(ARegion*, const FVector*, FVector* out, bool kingsOnly)
-#define RVA_GET_STOCK            0x4beaee0 // int32 ARegion::getStockOfGood(int32 good, uint8 which, bool flag)
-#define RVA_MERGE_GOODS          0x4b0f2a0 // addGoods(TArray<FGood>* dest, const TArray<FGood>* src, bool subtract, bool)
-#define RVA_HAS_SURPLUS          0x4bede30 // bool ARegion::hasSurplusOfGoodsMinusReservedSimple(TArray<FGood>*, int32)
-#define RVA_PERK_ACTIVE          0x4b35440 // bool UPerkHelperLibrary::IsEffectActive(TScriptInterface<IRegionProvider>, EPerkEffect)
-#define RVA_STOCK_PTR            0x4beaec0 // FGood* ARegion::getStock(uint8 which) -> this+0x528+(which<<4)
-#define RVA_ROAD_CLOSEST         0x4c4d250 // ARoad closest point to a position, worked out against a given ARegion
-#define RVA_ROAD_REGIONS         0x4c7ae00 // ARoad::updateRegions(): rebuilds the road's region list
-#define RVA_PLAN_SYNC            0x4c5d7d0 // files a road with the planning data of each of its regions
-#define RVA_PLAN_DROP            0x4b3e620 // UCityPlanningComponent::removeRoad(ARoad*)
-#define RVA_PANEL_REGION         0x4ae3f90 // APawnCPP::getRegionForRegionPanel -> pawn+0xcc0
-#define RVA_SET_REGION           0x4c9a680 // ASMBuildingMaster::SetRegion (mov [rcx+2c8],rdx; ret)
-#define RVA_TARRAY_GROW8         0x10b8e60 // TArray<8-byte>::ResizeGrow(arr, oldNum), called after Num++
+#define RVA_SET_FAMILY_HOME_EXEC 0x4ad3fd0 // ARegion::execSetFamilyHome (Lua's way in)
+#define RVA_REGION_ADD_BUILDING  0x4c4a840 // ARegion::addBuilding(ASMBuildingMaster*)
+#define RVA_REGION_REMOVE_BLD    0x4c53480 // ARegion::removeBuilding(ASMBuildingMaster*)
+#define RVA_REGION_STOCK_UPDATE  0x4c49700 // ARegion::updateStock(bld, mode, TArray<FGood>*, bool)
+#define RVA_FIND_REGION          0x4d39b40 // ASMBuildingMaster::findRegionAndOwner(ARegion*)
+#define RVA_REGION_CENTER        0x4c62a10 // FVector* ARegion::getSettledRegionCenter(FVector*)
+#define RVA_REGION_BY_POS        0x4cc9ab0 // ARegion* ARTSMultiEngineCPP::getRegionByPos(const FVector*, bool)
+#define RVA_REGION_ADD_ROAD      0x4c59b50 // bool ARegion::addRoadIfInside(ARoad*)
+#define RVA_POINT_INSIDE         0x4c66990 // bool ARegion::isPointInside(const FVector*)
+#define RVA_FIND_ROADPOINT       0x4b413b0 // bool APawnCPP::findNearestRoadpoint(ARegion*, const FVector*, FVector* out, bool kingsOnly)
+#define RVA_GET_STOCK            0x4c631b0 // int32 ARegion::getStockOfGood(int32 good, uint8 which, bool flag)
+#define RVA_MERGE_GOODS          0x4b73d00 // addGoods(TArray<FGood>* dest, const TArray<FGood>* src, bool subtract, bool)
+#define RVA_HAS_SURPLUS          0x4c65b00 // bool ARegion::hasSurplusOfGoodsMinusReservedSimple(TArray<FGood>*, int32)
+#define RVA_PERK_ACTIVE          0x4b9af70 // bool UPerkHelperLibrary::IsEffectActive(TScriptInterface<IRegionProvider>, EPerkEffect)
+#define RVA_STOCK_PTR            0x4c63190 // FGood* ARegion::getStock(uint8 which) -> this+0x528+(which<<4)
+#define RVA_ROAD_CLOSEST         0x4cc7ad0 // ARoad closest point to a position, worked out against a given ARegion
+#define RVA_ROAD_REGIONS         0x4cf2930 // ARoad::updateRegions(): rebuilds the road's region list
+#define RVA_PLAN_SYNC            0x4cd7250 // files a road with the planning data of each of its regions
+#define RVA_PLAN_DROP            0x4ba40c0 // UCityPlanningComponent::removeRoad(ARoad*)
+#define RVA_PANEL_REGION         0x4b49a80 // APawnCPP::getRegionForRegionPanel -> pawn+0xcc0
+#define RVA_SET_REGION           0x4d1a4f0 // ASMBuildingMaster::SetRegion (mov [rcx+2c8],rdx; ret)
+#define RVA_TARRAY_GROW8         0x4718f10 // TArray<8-byte>::ResizeGrow(arr, oldNum), called after Num++
 
 // Individual `call` sites, redirected rather than hooked.
-#define RVA_CALL_SET_REGION_LOAD 0x4c169a4 // save loader: SetRegion(bld, getRegionByPos(savedPos))
-#define RVA_CALL_SET_REGION_NEW  0x4b64e9c // building spawn: SetRegion(bld, region)
-#define RVA_CALL_BY_POS_RESTORE  0x4c14cfb // save loader: live region for each saved region Center
-#define RVA_CALL_BY_POS_UNIT     0x4d93019 // sets ASMUnit::currentRegion from where the villager stands
+#define RVA_CALL_SET_REGION_LOAD 0x4c92926 // save loader: SetRegion(bld, getRegionByPos(savedPos))
+#define RVA_CALL_SET_REGION_NEW  0x4bcf46c // building spawn: SetRegion(bld, region)
+
+#define RVA_CALL_UNIT_0 0x4e2753b
+#define RVA_CALL_UNIT_1 0x4e275cf
+#define RVA_CALL_UNIT_2 0x4c9544b
+#define RVA_CALL_UNIT_3 0x4ca3636
+#define RVA_CALL_UNIT_4 0x4dbf865
+#define RVA_CALL_UNIT_5 0x4dc2da4
+#define RVA_CALL_UNIT_6 0x4dda876
 
 // ARegion
 #define OFF_REG_TYPE       0x2d8 // settlementType (uint8)
@@ -72,24 +78,24 @@
 #define OFF_REG_STOCK      0x528 // TArray<FGood>, 24-byte elements; data +0x528, num +0x530
 #define OFF_REG_PLANNING   0x738 // CityPlanningComponent: road snap points live here
 #define OFF_PLAN_RECORDS   0x120 // UCityPlanningComponent: road spatial index (data +0x120, num +0x128)
-#define OFF_REG_FOLIAGE    0xf70 // regionalFoliage (TArray<UInstancedStaticMeshComponent*>)
+#define OFF_REG_FOLIAGE    0xf38 // regionalFoliage (TArray<UInstancedStaticMeshComponent*>)
 #define TYPE_OUTPOST       5     // ESettlementType::Outpost
 
 // ASMBuildingMaster
 #define OFF_BLD_REGION     0x2c8 // Region
 #define OFF_BLD_OWNER      0x2e0 // ownerPawn
 #define OFF_BLD_MASTER     0x2e8 // masterPtr (engine)
-#define OFF_BLD_TYPE       0x3a8 // Data.bType
-#define OFF_BLD_FUNCTION   0x3bc // buildingFunction (uint8)
-#define OFF_BLD_INVENTORY  0x438 // Inventory (TArray<FGood>)
+#define OFF_BLD_TYPE       0x3b8 // Data.bType
+#define OFF_BLD_FUNCTION   0x3cc // buildingFunction (uint8)
+#define OFF_BLD_INVENTORY  0x448 // Inventory (TArray<FGood>)
 #define BTYPE_SETTLEMENT_CAMP 30 // anchors an outpost; stays on its own land
 #define BFUNC_DECORATION   13    // map features; never counted or moved
 
 // Other objects
 #define OFF_ACTOR_ROOT     0x1b8 // AActor::RootComponent
 #define OFF_COMP_LOCATION  0x1f0 // USceneComponent world location (3 doubles)
-#define OFF_ENG_PLAYER     0x5a0 // ARTSMultiEngineCPP::playerRef
-#define OFF_ENG_NODES      0x700 // native TArray<AResourceNode*>: every region's resource nodes
+#define OFF_ENG_PLAYER     0x5b0 // ARTSMultiEngineCPP::playerRef
+#define OFF_ENG_NODES      0x6e8 // native TArray<AResourceNode*>: every region's resource nodes
 #define OFF_NODE_REGION    0x2b0 // AResourceNode native ARegion*: the region it serves
 #define OFF_ROAD_POINTS    0x398 // ARoad native TArray<FVector>: cached world points
 #define OFF_UNIT_REGION    0x328 // ASMUnit native ARegion*; the save files units under it
@@ -274,10 +280,8 @@ static uint8_t *raw_region_of(uint8_t *bld) {
 // player's merged land it answers with the town, so the land really is part of
 // it. The raw answer stays reachable through g_region_by_pos, for the save
 // loader's region restore and for the helper's own checks.
-// DIAGNOSTIC BUILD: the redirect is off. Merged land answers for itself, as it
-// does while a region is merely claimed -- the one state in which snapping is
-// known to work. Economy on merged land is expected to be wrong here; this
-// build exists only to establish whether the redirect is what breaks snapping.
+// Keep physical region identity for geometry, roads and placement. Economy,
+// the region panel and unit region checks use selective hooks below.
 static int g_redirect_by_pos = 0;
 
 static void *hooked_region_by_pos(void *engine, const Vec3 *pos, uint8_t skip_bounds) {
@@ -887,6 +891,59 @@ static int redirect_call(uint8_t *site, uint8_t *expected_target, void *hook) {
 // and every call site it redirects, against where it should still point.
 // Nothing is patched unless all of them match.
 static int build_matches(void) {
+    const IMAGE_NT_HEADERS64 *nt = (const void *)(g_base + ((IMAGE_DOS_HEADER *)g_base)->e_lfanew);
+    if (nt->FileHeader.TimeDateStamp != 1748419002u || nt->OptionalHeader.SizeOfImage != 165662720u) return 0;
+    static const uint8_t layout_0[] = {0x1,0x0,0xd8,0x2};
+    if (memcmp(g_base + 0x7f17280, layout_0, sizeof layout_0)) return 0;
+    static const uint8_t layout_1[] = {0x1,0x0,0xe0,0x2};
+    if (memcmp(g_base + 0x7f172c0, layout_1, sizeof layout_1)) return 0;
+    static const uint8_t layout_2[] = {0x1,0x0,0x50,0x3};
+    if (memcmp(g_base + 0x7f174d0, layout_2, sizeof layout_2)) return 0;
+    static const uint8_t layout_3[] = {0x1,0x0,0x68,0x3};
+    if (memcmp(g_base + 0x7f175d0, layout_3, sizeof layout_3)) return 0;
+    static const uint8_t layout_4[] = {0x1,0x0,0x38,0x7};
+    if (memcmp(g_base + 0x7f17bb0, layout_4, sizeof layout_4)) return 0;
+    static const uint8_t layout_5[] = {0x1,0x0,0x38,0xf};
+    if (memcmp(g_base + 0x7f18740, layout_5, sizeof layout_5)) return 0;
+    static const uint8_t layout_6[] = {0x1,0x0,0xb0,0x5};
+    if (memcmp(g_base + 0x7f31000, layout_6, sizeof layout_6)) return 0;
+    static const uint8_t layout_7[] = {0x1,0x0,0xc8,0x2};
+    if (memcmp(g_base + 0x7f454c0, layout_7, sizeof layout_7)) return 0;
+    static const uint8_t layout_8[] = {0x1,0x0,0xe0,0x2};
+    if (memcmp(g_base + 0x7f45500, layout_8, sizeof layout_8)) return 0;
+    static const uint8_t layout_9[] = {0x1,0x0,0xe8,0x2};
+    if (memcmp(g_base + 0x7f45540, layout_9, sizeof layout_9)) return 0;
+    static const uint8_t layout_10[] = {0x1,0x0,0xb8,0x3};
+    if (memcmp(g_base + 0x7f45a30, layout_10, sizeof layout_10)) return 0;
+    static const uint8_t layout_11[] = {0x1,0x0,0xcc,0x3};
+    if (memcmp(g_base + 0x7f45ab0, layout_11, sizeof layout_11)) return 0;
+    static const uint8_t layout_12[] = {0x1,0x0,0x48,0x4};
+    if (memcmp(g_base + 0x7f45c20, layout_12, sizeof layout_12)) return 0;
+    static const uint8_t layout_13[] = {0x49,0x63,0xb5,0xf0,0x6,0x0,0x0,0x8d,0x46,0x1,0x41,0x89,0x85,0xf0,0x6,0x0,0x0,0x41,0x3b,0x85,0xf4,0x6,0x0,0x0,0x76,0xe,0x8b,0xd6,0x49,0x8d,0x8d,0xe8,0x6,0x0,0x0,0xe8,0x60,0x26,0xa3,0xff,0x49,0x8b,0x8d,0xe8,0x6,0x0,0x0,0x48,0x89,0x1c,0xf1};
+    if (memcmp(g_base + 0x4ce6888, layout_13, sizeof layout_13)) return 0;
+    static const uint8_t layout_14[] = {0xe8,0x27,0x33,0xfe,0xff,0x48,0x89,0x83,0xb0,0x2,0x0,0x0};
+    if (memcmp(g_base + 0x4ce6784, layout_14, sizeof layout_14)) return 0;
+    static const uint8_t layout_15[] = {0x48,0x8d,0x81,0x58,0x6,0x0,0x0,0xc3};
+    if (memcmp(g_base + 0x4c3e360, layout_15, sizeof layout_15)) return 0;
+    static const uint8_t layout_16[] = {0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48,0x89,0x7c,0x24,0x20,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x80,0x0,0x0,0x0,0x49,0x8b,0x30,0x4c,0x8b,0xea,0x49,0x63,0x40,0x8,0x4c,0x8b,0xf9,0x4c,0x69};
+    if (memcmp(g_base + 0x4cf0850, layout_16, sizeof layout_16)) return 0;
+    static const uint8_t layout_17[] = {0x41,0xf,0x10,0x80,0xf0,0x1,0x0,0x0,0x48,0x8d,0x44,0x24,0x20,0xf,0x11,0x44,0x24,0x20,0x41,0xf,0x10};
+    if (memcmp(g_base + 0x4cf08b5, layout_17, sizeof layout_17)) return 0;
+    static const uint8_t layout_18[] = {0xe8,0x70,0x25,0xea,0xff,0x8b,0x93,0xb8,0x2,0x0,0x0,0x48,0x89,0x83,0x30,0xb,0x0,0x0};
+    if (memcmp(g_base + 0x4e2753b, layout_18, sizeof layout_18)) return 0;
+    static const uint8_t layout_19[] = {0xe8,0x60,0x46,0x3,0x0,0x48,0x89,0x87,0x30,0xb,0x0,0x0};
+    if (memcmp(g_base + 0x4c9544b, layout_19, sizeof layout_19)) return 0;
+    static const uint8_t layout_20[] = {0xe8,0x75,0x64,0x2,0x0,0x48,0x89,0x83,0x30,0xb,0x0,0x0};
+    if (memcmp(g_base + 0x4ca3636, layout_20, sizeof layout_20)) return 0;
+    static const uint8_t layout_21[] = {0xe8,0x46,0xa2,0xf0,0xff,0x49,0x3b,0x45,0x0,0xf,0x85,0x71,0x2,0x0,0x0};
+    if (memcmp(g_base + 0x4dbf865, layout_21, sizeof layout_21)) return 0;
+    static const uint8_t layout_22[] = {0xe8,0x7,0x6d,0xf0,0xff,0x48,0x3b,0x83,0x28,0x3,0x0,0x0};
+    if (memcmp(g_base + 0x4dc2da4, layout_22, sizeof layout_22)) return 0;
+    static const uint8_t layout_23[] = {0xe8,0x35,0xf2,0xee,0xff,0x49,0x3b,0x86,0x28,0x3,0x0,0x0};
+    if (memcmp(g_base + 0x4dda876, layout_23, sizeof layout_23)) return 0;
+    static const uint8_t layout_24[] = {0x48,0x89,0x91,0xc8,0x2,0x0,0x0,0xc3};
+    if (memcmp(g_base + 0x4d1a4f0, layout_24, sizeof layout_24)) return 0;
+
     static const struct { int32_t rva; const uint8_t *sig; } routines[] = {
         { RVA_SET_FAMILY_HOME_EXEC, SIG_EXEC },         { RVA_REGION_ADD_BUILDING, SIG_ADD },
         { RVA_REGION_REMOVE_BLD,    SIG_REMOVE },       { RVA_REGION_STOCK_UPDATE, SIG_STOCK },
@@ -904,8 +961,13 @@ static int build_matches(void) {
     static const struct { int32_t site, target; } calls[] = {
         { RVA_CALL_SET_REGION_LOAD, RVA_SET_REGION },
         { RVA_CALL_SET_REGION_NEW,  RVA_SET_REGION },
-        { RVA_CALL_BY_POS_RESTORE,  RVA_REGION_BY_POS },
-        { RVA_CALL_BY_POS_UNIT,     RVA_REGION_BY_POS },
+        { RVA_CALL_UNIT_0, RVA_REGION_BY_POS },
+        { RVA_CALL_UNIT_1, RVA_REGION_BY_POS },
+        { RVA_CALL_UNIT_2, RVA_REGION_BY_POS },
+        { RVA_CALL_UNIT_3, RVA_REGION_BY_POS },
+        { RVA_CALL_UNIT_4, RVA_REGION_BY_POS },
+        { RVA_CALL_UNIT_5, RVA_REGION_BY_POS },
+        { RVA_CALL_UNIT_6, RVA_REGION_BY_POS },
     };
     for (int i = 0; i < (int)(sizeof calls / sizeof *calls); i++) {
         uint8_t *s = g_base + calls[i].site;
@@ -918,12 +980,14 @@ static int install(void) {
     g_base = (uint8_t *)GetModuleHandleA(NULL);
     char exe[MAX_PATH];
     GetModuleFileNameA(NULL, exe, MAX_PATH);
-    if (!strstr(exe, "ManorLords-Win64-Shipping.exe")) {
+    const char *basename = strrchr(exe, 92);
+    basename = basename ? basename + 1 : exe;
+    if (_stricmp(basename, "ManorLords-Win64-Shipping.exe")) {
         write_status("DISABLED not Manor Lords");
         return 0;
     }
     if (!build_matches()) {
-        write_status("DISABLED game build mismatch (expected 0.8.104)");
+        write_status("DISABLED incompatible executable (expected Steam build 26185246)");
         return 0;
     }
     // Routines the helper only calls.
@@ -958,24 +1022,33 @@ static int install(void) {
     g_panel_region_orig = (PanelRegionFn)hook_fn(g_base + RVA_PANEL_REGION, (void *)&hooked_panel_region, 14);
     if (!g_exec_orig || !g_find_orig || !g_center_orig || !g_add_road_orig ||
         !g_point_inside_orig || !g_road_regions_orig || !g_road_closest_orig ||
-        !g_panel_region_orig) {
+        !g_panel_region_orig || !g_get_stock_orig || !g_stock_ptr_orig ||
+        !g_perk_orig || !g_has_surplus_orig) {
         write_status("DISABLED hook install failed");
         return 0;
     }
     uint8_t *setr = g_base + RVA_SET_REGION;
     if (!redirect_call(g_base + RVA_CALL_SET_REGION_LOAD, setr, (void *)&my_set_region) ||
         !redirect_call(g_base + RVA_CALL_SET_REGION_NEW, setr, (void *)&my_set_region) ||
-        // the save loader finds each region again by its stored Center, and
-        // must see the land itself there rather than the town
-        !redirect_call(g_base + RVA_CALL_BY_POS_RESTORE, g_base + RVA_REGION_BY_POS,
-                       (void *)&restore_region_by_pos) ||
-        // a villager on merged land counts as being in the town they belong to
-        !redirect_call(g_base + RVA_CALL_BY_POS_UNIT, g_base + RVA_REGION_BY_POS,
+        // Current-region updates, spawn/load, and worker same-region checks.
+        !redirect_call(g_base + RVA_CALL_UNIT_0, g_base + RVA_REGION_BY_POS,
+                       (void *)&unit_region_by_pos) ||
+        !redirect_call(g_base + RVA_CALL_UNIT_1, g_base + RVA_REGION_BY_POS,
+                       (void *)&unit_region_by_pos) ||
+        !redirect_call(g_base + RVA_CALL_UNIT_2, g_base + RVA_REGION_BY_POS,
+                       (void *)&unit_region_by_pos) ||
+        !redirect_call(g_base + RVA_CALL_UNIT_3, g_base + RVA_REGION_BY_POS,
+                       (void *)&unit_region_by_pos) ||
+        !redirect_call(g_base + RVA_CALL_UNIT_4, g_base + RVA_REGION_BY_POS,
+                       (void *)&unit_region_by_pos) ||
+        !redirect_call(g_base + RVA_CALL_UNIT_5, g_base + RVA_REGION_BY_POS,
+                       (void *)&unit_region_by_pos) ||
+        !redirect_call(g_base + RVA_CALL_UNIT_6, g_base + RVA_REGION_BY_POS,
                        (void *)&unit_region_by_pos)) {
         write_status("DISABLED call sites not found");
         return 0;
     }
-    write_status("OK 0.8.104");
+    write_status("OK Steam build 26185246");
     return 1;
 }
 
