@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Manor Lords 0.8.117 compatibility
+
+- Updated native offsets, signatures and object layouts for Steam build 26185246.
+- Updated unit region hooks and removed the obsolete save-region call redirect.
+- Added layout checks and a read-only `regionmergestatus` console command.
+- Tested claiming/merging, shared stock/resources/roads and save/load after a restart.
+- This compatibility update was developed with AI assistance (OpenAI Codex).
+
 ## 1.0.7 — 2026-09-21
 
 - **Fixed: forager huts, fisherman's huts and hunting camps on merged land
