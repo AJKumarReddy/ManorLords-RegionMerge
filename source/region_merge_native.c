@@ -54,6 +54,7 @@
 #define RVA_PANEL_REGION         0x4b49a80 // APawnCPP::getRegionForRegionPanel -> pawn+0xcc0
 #define RVA_SET_REGION           0x4d1a4f0 // ASMBuildingMaster::SetRegion (mov [rcx+2c8],rdx; ret)
 #define RVA_TARRAY_GROW8         0x4718f10 // TArray<8-byte>::ResizeGrow(arr, oldNum), called after Num++
+#define RVA_WORKER_DISTANCE     0x4c6f056 // score conversion in the native free-family selector
 
 // Individual `call` sites, redirected rather than hooked.
 #define RVA_CALL_SET_REGION_LOAD 0x4c92926 // save loader: SetRegion(bld, getRegionByPos(savedPos))
@@ -74,6 +75,9 @@
 #define OFF_REG_ROADS      0x320 // native TArray<ARoad*>: the roads crossing it
 #define OFF_REG_OWNER      0x350 // ownerPawn
 #define OFF_REG_RESIDENTS  0x368 // residents (TArray<ASMUnit*>)
+#define OFF_REG_FAMILIES   0x4e8 // workerFamilies
+#define FAMILY_SIZE        0x50
+#define OFF_FAMILY_HOME    0x20
 #define OFF_REG_BUILDINGS  0x658 // native TArray<ASMBuildingMaster*>
 #define OFF_REG_STOCK      0x528 // TArray<FGood>, 24-byte elements; data +0x528, num +0x530
 #define OFF_REG_PLANNING   0x738 // CityPlanningComponent: road snap points live here
@@ -88,12 +92,13 @@
 #define OFF_BLD_TYPE       0x3b8 // Data.bType
 #define OFF_BLD_FUNCTION   0x3cc // buildingFunction (uint8)
 #define OFF_BLD_INVENTORY  0x448 // Inventory (TArray<FGood>)
-#define BTYPE_SETTLEMENT_CAMP 30 // anchors an outpost; stays on its own land
+#define BTYPE_SETTLER_CAMP_TOOL 107 // EBuildingType::SettlerCampTool
 #define BFUNC_DECORATION   13    // map features; never counted or moved
 
 // Other objects
 #define OFF_ACTOR_ROOT     0x1b8 // AActor::RootComponent
 #define OFF_COMP_LOCATION  0x1f0 // USceneComponent world location (3 doubles)
+#define OFF_ENG_REGIONS    0x560 // ARTSMultiEngineCPP::regions
 #define OFF_ENG_PLAYER     0x5b0 // ARTSMultiEngineCPP::playerRef
 #define OFF_ENG_NODES      0x6e8 // native TArray<AResourceNode*>: every region's resource nodes
 #define OFF_NODE_REGION    0x2b0 // AResourceNode native ARegion*: the region it serves
@@ -252,7 +257,7 @@ static int actor_location(uint8_t *actor, Vec3 *out) {
 // The settlement camp anchors an outpost and map decorations belong to the
 // scenery: both stay on their own land however it is merged.
 static int is_anchor(uint8_t *bld) {
-    return *(int32_t *)(bld + OFF_BLD_TYPE) == BTYPE_SETTLEMENT_CAMP ||
+    return *(int32_t *)(bld + OFF_BLD_TYPE) == BTYPE_SETTLER_CAMP_TOOL ||
            bld[OFF_BLD_FUNCTION] == BFUNC_DECORATION;
 }
 
@@ -273,6 +278,44 @@ static uint8_t *raw_region_of(uint8_t *bld) {
     if (!eng || !actor_location(bld, &pos)) return NULL;
     return raw_region_at(eng, &pos);
 }
+
+static int town_has_expansion(uint8_t *town, uint8_t *engine) {
+    void *player = *(void **)(engine + OFF_ENG_PLAYER);
+    if (!player || *(void **)(town + OFF_REG_OWNER) != player) return 0;
+    const TArrayRaw *regions = (const TArrayRaw *)(engine + OFF_ENG_REGIONS);
+    if (regions->num <= 1 || regions->num > regions->max || !regions->data) return 0;
+    for (int32_t i = 0; i < regions->num; i++) {
+        if (is_merged_into(((uint8_t **)regions->data)[i], town)) return 1;
+    }
+    return 0;
+}
+
+static float worker_distance_priority(float distance, int local) {
+    // Positive IEEE-754 floats sort in their bit order. Invert that order
+    // into negative floats so every local beats every non-local while the
+    // game's original rounded distance ordering is preserved within a tier.
+    uint32_t bits;
+    memcpy(&bits, &distance, sizeof bits);
+    if (local && bits < 0x7f800000u) {
+        bits = 0xff800000u - bits;
+        memcpy(&distance, &bits, sizeof distance);
+    }
+    return distance;
+}
+
+// Called only for candidates the original selector already deemed available.
+float worker_score_for_building(uint8_t *town, uint8_t *workplace, int32_t family, float distance) {
+    uint8_t *engine = *(uint8_t **)(town + OFF_REG_MASTER);
+    const TArrayRaw *families = (const TArrayRaw *)(town + OFF_REG_FAMILIES);
+    if (!engine || !families->data || family < 0 || family >= families->num) return distance;
+    uint8_t *home = *(uint8_t **)((uint8_t *)families->data + (size_t)family * FAMILY_SIZE + OFF_FAMILY_HOME);
+    if (!home || !town_has_expansion(town, engine)) return distance;
+    uint8_t *workplace_land = raw_region_of(workplace);
+    if (workplace_land != town && !is_merged_into(workplace_land, town)) return distance;
+    return worker_distance_priority(distance, raw_region_of(home) == workplace_land);
+}
+
+extern void worker_distance_trampoline(void);
 
 // ------------------------------------------------ which region is this? (1/3)
 // By position. Every position lookup in the game goes through getRegionByPos:
@@ -865,14 +908,13 @@ static void *hook_fn(uint8_t *target, void *hook, int steal) {
 // Point a 5-byte `call rel32` at `hook` via a jump stub within +-2GB.
 static uint8_t *g_stub_page;
 static int g_stub_used;
-static int redirect_call(uint8_t *site, uint8_t *expected_target, void *hook) {
-    if (site[0] != 0xE8) return 0;
-    if (site + 5 + *(int32_t *)(site + 1) != expected_target) return 0;
+static int write_relative_call(uint8_t *site, size_t length, void *hook) {
     if (!g_stub_page) {
         for (int64_t delta = 0x10000000; delta < 0x70000000 && !g_stub_page; delta += 0x1000000)
             g_stub_page = VirtualAlloc(g_base - delta, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
         if (!g_stub_page) return 0;
     }
+    if (g_stub_used >= 0x1000 || length < 5 || length > 7) return 0;
     uint8_t *stub = g_stub_page + g_stub_used;
     g_stub_used += 16;
     stub[0] = 0xFF; stub[1] = 0x25; *(uint32_t *)(stub + 2) = 0;
@@ -880,11 +922,20 @@ static int redirect_call(uint8_t *site, uint8_t *expected_target, void *hook) {
     int64_t rel = stub - (site + 5);
     if (rel > INT32_MAX || rel < INT32_MIN) return 0;
     DWORD old;
-    if (!VirtualProtect(site, 5, PAGE_EXECUTE_READWRITE, &old)) return 0;
-    *(int32_t *)(site + 1) = (int32_t)rel;
-    VirtualProtect(site, 5, old, &old);
-    FlushInstructionCache(GetCurrentProcess(), site, 5);
+    uint8_t patch[7] = { 0xE8, 0, 0, 0, 0, 0x90, 0x90 };
+    int32_t displacement = (int32_t)rel;
+    memcpy(patch + 1, &displacement, sizeof displacement);
+    if (!VirtualProtect(site, length, PAGE_EXECUTE_READWRITE, &old)) return 0;
+    memcpy(site, patch, length);
+    VirtualProtect(site, length, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), site, length);
     return 1;
+}
+
+static int redirect_call(uint8_t *site, uint8_t *expected_target, void *hook) {
+    if (site[0] != 0xE8) return 0;
+    if (site + 5 + *(int32_t *)(site + 1) != expected_target) return 0;
+    return write_relative_call(site, 5, hook);
 }
 
 // Every routine the helper hooks or calls, against the bytes it was built for,
@@ -943,6 +994,16 @@ static int build_matches(void) {
     if (memcmp(g_base + 0x4dda876, layout_23, sizeof layout_23)) return 0;
     static const uint8_t layout_24[] = {0x48,0x89,0x91,0xc8,0x2,0x0,0x0,0xc3};
     if (memcmp(g_base + 0x4d1a4f0, layout_24, sizeof layout_24)) return 0;
+    static const uint8_t layout_25[] = {0x0f,0x57,0xc0,0xf2,0x0f,0x5a,0xc2,0x0f,0x2f,0xc5,0x73,0x06,0x0f,0x28,0xe8,0x45,0x8b,0xf9};
+    if (memcmp(g_base + 0x4c6f056, layout_25, sizeof layout_25)) return 0;
+    static const uint8_t layout_26[] = {0x01,0x00,0x60,0x05};
+    if (memcmp(g_base + 0x7f30db0, layout_26, sizeof layout_26)) return 0; // engine.regions
+    static const uint8_t layout_27[] = {0x01,0x00,0xe8,0x04};
+    if (memcmp(g_base + 0x7f17668, layout_27, sizeof layout_27)) return 0; // region.workerFamilies
+    static const uint8_t layout_28[] = {0x01,0x00,0x20,0x00};
+    if (memcmp(g_base + 0x7e9d3a0, layout_28, sizeof layout_28)) return 0; // family.familyHome
+    static const uint8_t layout_29[] = {0x6b,0x00,0x00,0x00,0x00,0x00,0x00,0x00};
+    if (memcmp(g_base + 0x7e738e8, layout_29, sizeof layout_29)) return 0; // SettlerCampTool
 
     static const struct { int32_t rva; const uint8_t *sig; } routines[] = {
         { RVA_SET_FAMILY_HOME_EXEC, SIG_EXEC },         { RVA_REGION_ADD_BUILDING, SIG_ADD },
@@ -1048,7 +1109,11 @@ static int install(void) {
         write_status("DISABLED call sites not found");
         return 0;
     }
-    write_status("OK Steam build 26185246");
+    if (!write_relative_call(g_base + RVA_WORKER_DISTANCE, 7, (void *)&worker_distance_trampoline)) {
+        write_status("DISABLED worker priority hook install failed");
+        return 0;
+    }
+    write_status("OK Steam build 26185246 (local families first)");
     return 1;
 }
 
